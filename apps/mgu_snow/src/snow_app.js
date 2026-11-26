@@ -39,6 +39,26 @@ class MguSnowApp extends OnlineApp {
         this._cr = null;
         this._panelLayer = null;
         this._hudLayer = null;
+
+        this.on('initialized', () => {
+            this._appInitialized().catch((err) => {
+                logger.error(`mgu_snow init failed: ${err && (err.stack || err.message || err)}`);
+            });
+        });
+        this.on('shutdown', (reason) => this._handleShutdown(reason));
+        this.on('error', (err) => logger.warn(`OnlineApp error: ${err && err.message}`));
+        this.on('entryPointExecute', (uuid) => this._onEntryPointExecute(uuid));
+        this.on('changeVisibility', (data) => {
+            if (data && data.visible === false) this._setVisible(false);
+        });
+    }
+
+    _startedForeground() {
+        const FOREGROUND_REASONS = ['ENTRY_POINT', 'LUM', 'BOOKMARK',
+            'START_WIDGET', 'TRIGGER_HMI', 'SPEECH_COMMAND'];
+        const data = this.getVisibilityData && this.getVisibilityData();
+        const reason = (data && data.reason) || this.startReason;
+        return FOREGROUND_REASONS.includes(reason);
     }
 
     _loadCfg() {
@@ -58,8 +78,14 @@ class MguSnowApp extends OnlineApp {
         } catch (e) {}
     }
 
-    onInit() {
+    _appInitialized() {
+        this._startCluster();
+        this._startUiRenderer();
+
         const rhmi = this.rhmiApplication;
+        if (!rhmi) {
+            return this.initialized();
+        }
         this._stateObj = rhmi.getByName('ST_OnlineApps_Snow_Main');
         if (this._stateObj) {
             this._stateObj.on('focus', (ev) => {
@@ -75,31 +101,47 @@ class MguSnowApp extends OnlineApp {
             this._setVisible(top === 'ST_OnlineApps_Snow_Main');
         });
 
-        this._startCluster();
-        this._startUiRenderer();
-        return this._registerEntryPoint();
+        const foregroundStart = this._startedForeground();
+        return this._registerEntryPoint()
+            .then(() => {
+                if (foregroundStart) {
+                    Promise.resolve(this.registerActive()).catch(() => {});
+                }
+                return this.initialized();
+            })
+            .then(() => {
+                if (foregroundStart) {
+                    this._setVisible(true);
+                }
+                const lastUuid = this.getLastExecutedEntryPointUuid && this.getLastExecutedEntryPointUuid();
+                return lastUuid ? this._onEntryPointExecute(lastUuid) : undefined;
+            });
     }
 
     _registerEntryPoint() {
         const descs = (this.appDescription && this.appDescription.application.entryPoints) || [];
         const ours = this.getEntryPoints().find((ep) => descs.some((d) => d.uuid === ep.getDescription().uuid));
-        if (!ours) return Promise.resolve();
+        if (!ours || !this._stateObj) return Promise.resolve();
         const desc = ours.getDescription();
         return ours.init()
             .then(() => this.rhmiApplication.mapEntryState(desc.uuid, this._stateObj))
             .then(() => ours.setAvailability('ENABLED'));
     }
 
-    onEntryPointExecute(uuid) {
+    _onEntryPointExecute(uuid) {
+        if (!this.rhmiApplication || !uuid) return Promise.resolve();
         this._setVisible(true);
-        return this.rhmiApplication.openEntryState(uuid);
+        return Promise.resolve(this.rhmiApplication.openEntryState(uuid))
+            .catch((err) => logger.warn(`openEntryState failed: ${err && err.message}`));
     }
 
-    onShutdown() {
+    _handleShutdown() {
         if (this._keepalive) clearInterval(this._keepalive);
         if (this._gpu) { try { this._gpu.close(); } catch (e) {} }
         if (this._cr) { try { this._cr.close(); } catch (e) {} }
-        return Promise.resolve();
+        return Promise.resolve()
+            .then(() => this.destroyBundles ? this.destroyBundles().catch(() => {}) : undefined)
+            .then(() => process.exit(0));
     }
 
     _startCluster() {
@@ -236,6 +278,10 @@ class MguSnowApp extends OnlineApp {
             this._gpu.grab(v);
         }
         if (v) this._render();
+        const reports = v
+            ? [this.registerActive(), this.registerHmiVisible()]
+            : [this.unregisterHmiVisible(), this.registerInactive()];
+        reports.forEach((r) => Promise.resolve(r).catch(() => {}));
     }
 
     _render() {
