@@ -249,14 +249,16 @@ class MguYoutubeApp extends OnlineApp {
             const canEmbed = info && info.modes && info.modes.indexOf('embed') >= 0;
             this._mode = canEmbed ? 'embed' : 'layer';
             gpu.mode(this._mode);
-            const box = this._mode === 'embed' ? info.embedBox : info.appArea;
+            const box = (this._mode === 'embed' && info && info.embedBox)
+                || (info && info.appArea)
+                || { x: 0, y: 0, w: (screen && screen.w) || 1280, h: (screen && screen.h) || 480 };
             this._screen = { w: box.w, h: box.h };
             gpu.place({ x: box.x, y: box.y, w: box.w, h: box.h, scale: 1, ox: 0, oy: 0 });
             gpu.claim([{ x: 0, y: 0, w: box.w, h: box.h }]);
-            gpu.grab(true);
             gpu.fps(30);
-            if (this._visible) gpu.show(true);
-            this._render();
+            gpu.grab(!!this._visible);
+            gpu.show(!!this._visible);
+            if (this._visible) this._render();
         });
 
         gpu.on('touch', (phase, x, y) => {
@@ -278,6 +280,8 @@ class MguYoutubeApp extends OnlineApp {
                 this._render();
             }
         }, KEEPALIVE_MS);
+
+        gpu.connect();
     }
 
     _setVisible(v) {
