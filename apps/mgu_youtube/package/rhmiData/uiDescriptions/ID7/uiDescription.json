@@ -1,0 +1,45 @@
+{
+  "schemaVersion": "1.3.0",
+  "containers": {
+    "1": {
+      "type": "state",
+      "name": "ST_OnlineApps_YT_Main",
+      "components": {
+        "64": {
+          "type": "title",
+          "name": "ST_OnlineApps_YT_Main_Title",
+          "properties": { "Visible": { "value": 1, "type": "UInt" } },
+          "rows": [{ "Text": { "value": "SID_YT_TITLE", "type": "StringId" } }]
+        },
+        "1300": { "type": "button", "name": "ytMainP0", "properties": { "Visible": { "value": 1, "type": "UInt" }, "Focusable": { "value": 3, "type": "UInt" } }, "rows": [{ "Text": { "value": "SID_TEMP_EMPTY", "type": "StringId" } }] },
+        "1301": { "type": "button", "name": "ytMainP1", "properties": { "Visible": { "value": 1, "type": "UInt" }, "Focusable": { "value": 3, "type": "UInt" } }, "rows": [{ "Text": { "value": "SID_TEMP_EMPTY", "type": "StringId" } }] },
+        "1302": { "type": "button", "name": "ytMainP2", "properties": { "Visible": { "value": 1, "type": "UInt" }, "Focusable": { "value": 3, "type": "UInt" } }, "rows": [{ "Text": { "value": "SID_TEMP_EMPTY", "type": "StringId" } }] },
+        "1303": { "type": "button", "name": "ytMainP3", "properties": { "Visible": { "value": 1, "type": "UInt" }, "Focusable": { "value": 3, "type": "UInt" } }, "rows": [{ "Text": { "value": "SID_TEMP_EMPTY", "type": "StringId" } }] },
+        "1304": { "type": "button", "name": "ytMainP4", "properties": { "Visible": { "value": 1, "type": "UInt" }, "Focusable": { "value": 3, "type": "UInt" } }, "rows": [{ "Text": { "value": "SID_TEMP_EMPTY", "type": "StringId" } }] },
+        "1305": { "type": "button", "name": "ytMainP5", "properties": { "Visible": { "value": 1, "type": "UInt" }, "Focusable": { "value": 3, "type": "UInt" } }, "rows": [{ "Text": { "value": "SID_TEMP_EMPTY", "type": "StringId" } }] },
+        "1306": { "type": "button", "name": "ytMainP6", "properties": { "Visible": { "value": 1, "type": "UInt" }, "Focusable": { "value": 3, "type": "UInt" } }, "rows": [{ "Text": { "value": "SID_TEMP_EMPTY", "type": "StringId" } }] },
+        "1307": { "type": "button", "name": "ytMainP7", "properties": { "Visible": { "value": 1, "type": "UInt" }, "Focusable": { "value": 3, "type": "UInt" } }, "rows": [{ "Text": { "value": "SID_TEMP_EMPTY", "type": "StringId" } }] },
+        "1308": { "type": "button", "name": "ytMainP8", "properties": { "Visible": { "value": 1, "type": "UInt" }, "Focusable": { "value": 3, "type": "UInt" } }, "rows": [{ "Text": { "value": "SID_TEMP_EMPTY", "type": "StringId" } }] },
+        "1309": { "type": "button", "name": "ytMainP9", "properties": { "Visible": { "value": 1, "type": "UInt" }, "Focusable": { "value": 3, "type": "UInt" } }, "rows": [{ "Text": { "value": "SID_TEMP_EMPTY", "type": "StringId" } }] }
+      }
+    },
+    "2": {
+      "type": "state",
+      "name": "ST_OnlineApps_YT_Player",
+      "components": {
+        "65": {
+          "type": "title",
+          "name": "ST_OnlineApps_YT_Player_Title",
+          "properties": { "Visible": { "value": 1, "type": "UInt" } },
+          "rows": [{ "Text": { "value": "SID_YT_TITLE", "type": "StringId" } }]
+        },
+        "1310": { "type": "button", "name": "ytPlayP0", "properties": { "Visible": { "value": 1, "type": "UInt" }, "Focusable": { "value": 3, "type": "UInt" } }, "rows": [{ "Text": { "value": "SID_TEMP_EMPTY", "type": "StringId" } }] },
+        "1311": { "type": "button", "name": "ytPlayP1", "properties": { "Visible": { "value": 1, "type": "UInt" }, "Focusable": { "value": 3, "type": "UInt" } }, "rows": [{ "Text": { "value": "SID_TEMP_EMPTY", "type": "StringId" } }] },
+        "1312": { "type": "button", "name": "ytPlayP2", "properties": { "Visible": { "value": 1, "type": "UInt" }, "Focusable": { "value": 3, "type": "UInt" } }, "rows": [{ "Text": { "value": "SID_TEMP_EMPTY", "type": "StringId" } }] },
+        "1313": { "type": "button", "name": "ytPlayP3", "properties": { "Visible": { "value": 1, "type": "UInt" }, "Focusable": { "value": 3, "type": "UInt" } }, "rows": [{ "Text": { "value": "SID_TEMP_EMPTY", "type": "StringId" } }] },
+        "1314": { "type": "button", "name": "ytPlayP4", "properties": { "Visible": { "value": 1, "type": "UInt" }, "Focusable": { "value": 3, "type": "UInt" } }, "rows": [{ "Text": { "value": "SID_TEMP_EMPTY", "type": "StringId" } }] },
+        "1315": { "type": "button", "name": "ytPlayP5", "properties": { "Visible": { "value": 1, "type": "UInt" }, "Focusable": { "value": 3, "type": "UInt" } }, "rows": [{ "Text": { "value": "SID_TEMP_EMPTY", "type": "StringId" } }] }
+      }
+    }
+  }
+}

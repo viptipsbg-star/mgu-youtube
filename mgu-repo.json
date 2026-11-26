@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "components": [
+    {
+      "id": "mgu_youtube",
+      "kind": "app",
+      "path": "apps/mgu_youtube",
+      "build": "unit",
+      "title": "YouTube Browser",
+      "description": "YouTube browser and video player for BMW iDrive 7 (MGU) using mgu-render and mgu-python",
+      "mguHmi": ["ID7"],
+      "mguNeeds": ["renderer"],
+      "requires": {
+        "mgu-python": "3.12"
+      },
+      "uninstallable": true
+    }
+  ]
+}

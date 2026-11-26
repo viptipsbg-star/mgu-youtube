@@ -1,0 +1,40 @@
+{
+  "name": "mgu_youtube",
+  "version": "0.1.0",
+  "description": "YouTube browser and video player for BMW iDrive 7 (MGU)",
+  "private": false,
+  "main": "javascript/runner.js",
+  "oapAppSettings": {
+    "maxDiskUsage": 52428800,
+    "cpuLimit": 50,
+    "memoryThresholdKB": 262144,
+    "priority": "PRIO_MEDIUM",
+    "visibility": "FOREGROUND",
+    "latencyClass": "FOREGROUND",
+    "loggingId": "MGYT",
+    "userLoginRequired": false,
+    "backgroundPriority": 150,
+    "someipManifest": "manifest.json"
+  },
+  "files": [
+    "backend",
+    "rhmiData",
+    "package.json",
+    "permissions.json",
+    "javascript",
+    "manifest.json"
+  ],
+  "dependencies": {
+    "oap-sdk": "24.10.2"
+  },
+  "engines": {
+    "node": ">=8.7.0"
+  },
+  "author": "custom",
+  "license": "MIT",
+  "mguLocalOnly": true,
+  "mguInternet": true,
+  "mguHmi": [
+    "ID7"
+  ]
+}
