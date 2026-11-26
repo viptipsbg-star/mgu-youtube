@@ -21,6 +21,7 @@ class MguYoutubeApp extends OnlineApp {
         super();
         this._states = {};
         this._visible = false;
+        this._sawForeground = false;
         this._mode = null;
         this._screen = { w: 1280, h: 480 };
         this._hits = [];
@@ -90,6 +91,15 @@ class MguYoutubeApp extends OnlineApp {
                 if (f) {
                     this._ui.screen = 'browse';
                     this._stopVideo();
+                    this._sawForeground = true;
+                    this._setVisible(true);
+                    this._render();
+                }
+            });
+            this._states.main.on('visible', (ev) => {
+                const v = !!(ev && (ev.visible === true || ev.visible === 1 || ev.visible === '1'));
+                if (v) {
+                    this._sawForeground = true;
                     this._setVisible(true);
                     this._render();
                 }
@@ -100,17 +110,31 @@ class MguYoutubeApp extends OnlineApp {
                 const f = !!(ev && (ev.focus === true || ev.focus === 1 || ev.focus === '1'));
                 if (f) {
                     this._ui.screen = 'player';
+                    this._sawForeground = true;
                     this._setVisible(true);
                     this._pokeHud();
+                    this._render();
+                }
+            });
+            this._states.player.on('visible', (ev) => {
+                const v = !!(ev && (ev.visible === true || ev.visible === 1 || ev.visible === '1'));
+                if (v) {
+                    this._sawForeground = true;
+                    this._setVisible(true);
                     this._render();
                 }
             });
         }
 
         rhmi.on('applicationStackChanged', (stack) => {
-            const top = Array.isArray(stack) && stack.length ? stack[stack.length - 1] : null;
-            const ours = top === 'ST_OnlineApps_YT_Main' || top === 'ST_OnlineApps_YT_Player';
-            this._setVisible(ours);
+            const keys = stack && typeof stack === 'object' ? Object.keys(stack) : [];
+            if (!keys.length) return;
+            if (Object.prototype.hasOwnProperty.call(stack, 'ROOT_APP')) {
+                this._sawForeground = true;
+                this._setVisible(true);
+            } else if (this._sawForeground) {
+                this._setVisible(false);
+            }
         });
 
         const foregroundStart = this._startedForeground();
