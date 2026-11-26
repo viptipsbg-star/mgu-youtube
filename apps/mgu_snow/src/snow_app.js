@@ -225,13 +225,15 @@ class MguSnowApp extends OnlineApp {
             const canEmbed = info && info.modes && info.modes.indexOf('embed') >= 0;
             const mode = canEmbed ? 'embed' : 'layer';
             gpu.mode(mode);
-            const box = mode === 'embed' ? info.embedBox : info.appArea;
+            const box = (mode === 'embed' && info && info.embedBox)
+                || (info && info.appArea)
+                || { x: 0, y: 0, w: (screen && screen.w) || 1280, h: (screen && screen.h) || 480 };
             this._screen = { w: box.w, h: box.h };
             gpu.place({ x: box.x, y: box.y, w: box.w, h: box.h, scale: 1, ox: 0, oy: 0 });
             gpu.claim([{ x: 0, y: 0, w: box.w, h: box.h }]);
-            gpu.grab(true);
-            if (this._visible) gpu.show(true);
-            this._render();
+            gpu.grab(!!this._visible);
+            gpu.show(!!this._visible);
+            if (this._visible) this._render();
         });
         gpu.on('touch', (phase, x, y) => {
             if (phase === 'up') {
@@ -258,6 +260,8 @@ class MguSnowApp extends OnlineApp {
         this._keepalive = setInterval(() => {
             if (this._visible && this._gpu && this._gpu.connected) this._render();
         }, 900);
+
+        gpu.connect();
     }
 
     _activate(idx) {
