@@ -1,0 +1,38 @@
+{
+  "name": "mgu_snow",
+  "version": "0.1.0",
+  "description": "Animated Christmas snowflakes overlay for the BMW iDrive 7 digital instrument cluster",
+  "private": false,
+  "main": "javascript/runner.js",
+  "oapAppSettings": {
+    "maxDiskUsage": 16777216,
+    "cpuLimit": 25,
+    "memoryThresholdKB": 98304,
+    "priority": "PRIO_MEDIUM",
+    "visibility": "FOREGROUND",
+    "latencyClass": "FOREGROUND",
+    "loggingId": "MGSN",
+    "userLoginRequired": false,
+    "backgroundPriority": 150,
+    "someipManifest": "manifest.json"
+  },
+  "files": [
+    "rhmiData",
+    "package.json",
+    "permissions.json",
+    "javascript",
+    "manifest.json"
+  ],
+  "dependencies": {
+    "oap-sdk": "24.10.2"
+  },
+  "engines": {
+    "node": ">=8.7.0"
+  },
+  "author": "custom",
+  "license": "MIT",
+  "mguLocalOnly": true,
+  "mguHmi": [
+    "ID7"
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "schemaVersion": "1.3.0",
+  "containers": {
+    "1": {
+      "type": "state",
+      "name": "ST_OnlineApps_Snow_Main",
+      "components": {
+        "64": {
+          "type": "title",
+          "name": "ST_OnlineApps_Snow_Title",
+          "properties": { "Visible": { "value": 1, "type": "UInt" } },
+          "rows": [{ "Text": { "value": "SID_SNOW_TITLE", "type": "StringId" } }]
+        },
+        "1300": { "type": "button", "name": "snowP0", "properties": { "Visible": { "value": 1, "type": "UInt" }, "Focusable": { "value": 3, "type": "UInt" } }, "rows": [{ "Text": { "value": "SID_TEMP_EMPTY", "type": "StringId" } }] },
+        "1301": { "type": "button", "name": "snowP1", "properties": { "Visible": { "value": 1, "type": "UInt" }, "Focusable": { "value": 3, "type": "UInt" } }, "rows": [{ "Text": { "value": "SID_TEMP_EMPTY", "type": "StringId" } }] },
+        "1302": { "type": "button", "name": "snowP2", "properties": { "Visible": { "value": 1, "type": "UInt" }, "Focusable": { "value": 3, "type": "UInt" } }, "rows": [{ "Text": { "value": "SID_TEMP_EMPTY", "type": "StringId" } }] },
+        "1303": { "type": "button", "name": "snowP3", "properties": { "Visible": { "value": 1, "type": "UInt" }, "Focusable": { "value": 3, "type": "UInt" } }, "rows": [{ "Text": { "value": "SID_TEMP_EMPTY", "type": "StringId" } }] }
+      }
+    }
+  }
+}

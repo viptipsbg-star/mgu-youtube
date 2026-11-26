@@ -14,6 +14,17 @@
         "mgu-python": "3.12"
       },
       "uninstallable": true
+    },
+    {
+      "id": "mgu_snow",
+      "kind": "app",
+      "path": "apps/mgu_snow",
+      "build": "unit",
+      "title": "Cluster Snowflakes",
+      "description": "Animated Christmas snowflakes overlay for the BMW iDrive 7 digital instrument cluster (requires cluster-render from robertnisipeanu/idrive-apps)",
+      "mguHmi": ["ID7"],
+      "mguNeeds": ["renderer"],
+      "uninstallable": true
     }
   ]
 }

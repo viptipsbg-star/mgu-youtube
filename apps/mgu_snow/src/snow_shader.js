@@ -1,0 +1,48 @@
+'use strict';
+
+// GLSL ES 1.00 fragment shader for cluster-render effect layer (time: true, blend: 'alpha')
+const SNOW_FS = [
+    'precision highp float;',
+    'varying vec2 v_uv;',
+    'uniform highp float u_time;',
+    'uniform float u_density;',
+    'uniform float u_speed;',
+    'uniform float u_aspect;',
+    '',
+    'float hash12(vec2 p) {',
+    '    vec3 p3 = fract(vec3(p.xyx) * 0.1031);',
+    '    p3 += dot(p3, p3.yzx + 33.33);',
+    '    return fract((p3.x + p3.y) * p3.z);',
+    '}',
+    '',
+    'float snowLayer(vec2 uv, float scale, float speed, float t, float density) {',
+    '    vec2 st = uv * vec2(scale * u_aspect, scale);',
+    '    st.y -= t * speed;',
+    '    vec2 id = floor(st);',
+    '    vec2 f = fract(st) - 0.5;',
+    '    float h = hash12(id);',
+    '    if (h > density) return 0.0;',
+    '    float h2 = hash12(id + 17.3);',
+    '    float h3 = hash12(id + 41.7);',
+    '    float sway = sin(t * (1.2 + h2 * 1.4) + h3 * 6.2831) * 0.25;',
+    '    vec2 pos = vec2((h2 - 0.5) * 0.5 + sway, (h3 - 0.5) * 0.5);',
+    '    float d = length(f - pos);',
+    '    float r = 0.08 + 0.12 * h;',
+    '    float flake = smoothstep(r, r * 0.25, d);',
+    '    return flake * (0.45 + 0.55 * h3);',
+    '}',
+    '',
+    'void main() {',
+    '    float t = u_time * u_speed;',
+    '    float d = clamp(u_density, 0.1, 1.0);',
+    '    float a = 0.0;',
+    '    a += snowLayer(v_uv, 6.0,  1.10, t, d * 0.35) * 0.85;',
+    '    a += snowLayer(v_uv + vec2(0.37, 0.19), 10.0, 0.80, t, d * 0.50) * 0.65;',
+    '    a += snowLayer(v_uv + vec2(0.71, 0.53), 16.0, 0.55, t, d * 0.65) * 0.45;',
+    '    a += snowLayer(v_uv + vec2(0.13, 0.83), 24.0, 0.38, t, d * 0.75) * 0.30;',
+    '    a = clamp(a, 0.0, 0.92);',
+    '    gl_FragColor = vec4(0.92, 0.97, 1.0, a);',
+    '}'
+].join('\n');
+
+module.exports = { SNOW_FS };
