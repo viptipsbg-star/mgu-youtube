@@ -1,6 +1,6 @@
 {
   "name": "mgu_youtube",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "YouTube browser and video player for BMW iDrive 7 (MGU)",
   "private": false,
   "main": "javascript/runner.js",

@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """
-yt_backend.py — YouTube search & video/audio playback backend for mgu_youtube.
-Runs under mgu-python (Python 3.12) on BMW iDrive 7 (MGU).
+yt_backend.py — YouTube search, persistent TV OAuth2 account, and video/audio playback
+backend for mgu_youtube. Runs under mgu-python (Python 3.12) on BMW iDrive 7 (MGU).
 Outputs raw I420 frames into /dev/shm/mgu-video-yt (MGVF v1 format) for mgu-render.
 """
 import json
 import os
+import re
 import shutil
 import signal
 import struct
@@ -14,12 +15,20 @@ import sys
 import threading
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 
 SHM_PATH = "/dev/shm/mgu-video-yt"
 MGVF_MAGIC = 0x4656474D  # "MGVF"
 NSLOT = 3
 YTDLP_CACHE = "/tmp/mgu_yt_dlp"
+YT_SCOPE = "http://gdata.youtube.com https://www.googleapis.com/auth/youtube"
+UA_TV = "Mozilla/5.0 (ChromiumStylePlatform) Cobalt/Version"
+UA_WEB = "Mozilla/5.0 (X11; Linux aarch64) AppleWebKit/537.36"
+
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DATA_DIR = os.path.join(BASE_DIR, "data")
+AUTH_FILE = os.path.join(DATA_DIR, "yt_auth.json")
 
 state_lock = threading.Lock()
 play_proc_v = None
@@ -27,16 +36,177 @@ play_proc_a = None
 play_proc_p = None
 play_thread = None
 stop_flag = threading.Event()
+auth_cancel_flag = threading.Event()
 paused = False
 current_video = None
 current_pos = 0.0
 current_dur = 0.0
 current_height = 480
+auth_data = None
 
 
 def emit(obj):
     sys.stdout.write(json.dumps(obj, ensure_ascii=False) + "\n")
     sys.stdout.flush()
+
+
+def load_auth():
+    global auth_data
+    for path in (AUTH_FILE, os.path.expanduser("~/.mgu_youtube_auth.json")):
+        if os.path.isfile(path):
+            try:
+                with open(path, "r", encoding="utf-8") as f:
+                    auth_data = json.load(f)
+                return auth_data
+            except Exception:
+                pass
+    auth_data = None
+    return None
+
+
+def save_auth(data):
+    global auth_data
+    auth_data = data
+    for path in (AUTH_FILE, os.path.expanduser("~/.mgu_youtube_auth.json")):
+        try:
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump(data, f, indent=2)
+            os.chmod(path, 0o600)
+            return True
+        except Exception:
+            continue
+    return False
+
+
+def clear_auth():
+    global auth_data
+    auth_data = None
+    for path in (AUTH_FILE, os.path.expanduser("~/.mgu_youtube_auth.json")):
+        try:
+            if os.path.isfile(path):
+                os.remove(path)
+        except Exception:
+            pass
+    emit({"ev": "auth_state", "signedIn": False})
+
+
+def form_post(url, params, headers=None):
+    body = urllib.parse.urlencode(params).encode("utf-8")
+    hdrs = {"Content-Type": "application/x-www-form-urlencoded", "User-Agent": UA_TV}
+    if headers:
+        hdrs.update(headers)
+    req = urllib.request.Request(url, data=body, headers=hdrs)
+    try:
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            return json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as e:
+        raw = e.read().decode("utf-8", errors="replace")
+        try:
+            return json.loads(raw)
+        except Exception:
+            raise RuntimeError(f"HTTP {e.code}: {raw[:120]}")
+
+
+def get_tv_oauth_client():
+    if auth_data and auth_data.get("client_id") and auth_data.get("client_secret"):
+        return auth_data["client_id"], auth_data["client_secret"]
+    req = urllib.request.Request("https://www.youtube.com/tv", headers={"User-Agent": UA_TV})
+    with urllib.request.urlopen(req, timeout=15) as resp:
+        html = resp.read().decode("utf-8", errors="replace")
+    m = re.search(r'src="([^"]*tv-player[^"]*\.js)"', html) or re.search(r'src="([^"]*base\.js)"', html)
+    if not m:
+        raise RuntimeError("Could not locate YouTube TV script")
+    js_url = urllib.parse.urljoin("https://www.youtube.com", m.group(1))
+    req2 = urllib.request.Request(js_url, headers={"User-Agent": UA_TV})
+    with urllib.request.urlopen(req2, timeout=20) as resp2:
+        js = resp2.read().decode("utf-8", errors="replace")
+    cid = re.search(r'clientId\s*:\s*"([^"]+)"', js) or re.search(r'([0-9]+-[a-zA-Z0-9_]+\.apps\.googleusercontent\.com)', js)
+    csec = re.search(r'clientSecret\s*:\s*"([^"]+)"', js)
+    if not cid or not csec:
+        raise RuntimeError("Could not extract TV OAuth client credentials")
+    return cid.group(1), csec.group(1)
+
+
+def get_valid_access_token():
+    global auth_data
+    if not auth_data or not auth_data.get("refresh_token"):
+        return None
+    now = time.time()
+    if auth_data.get("access_token") and now < float(auth_data.get("expires_at", 0)) - 60:
+        return auth_data["access_token"]
+    try:
+        res = form_post("https://www.youtube.com/o/oauth2/token", {
+            "client_id": auth_data["client_id"],
+            "client_secret": auth_data["client_secret"],
+            "refresh_token": auth_data["refresh_token"],
+            "grant_type": "refresh_token",
+        })
+        if "access_token" in res:
+            auth_data["access_token"] = res["access_token"]
+            auth_data["expires_at"] = now + float(res.get("expires_in", 3600))
+            save_auth(auth_data)
+            return auth_data["access_token"]
+    except Exception:
+        pass
+    return auth_data.get("access_token")
+
+
+def auth_flow():
+    auth_cancel_flag.clear()
+    try:
+        emit({"ev": "status", "text": "Requesting YouTube login code..."})
+        client_id, client_secret = get_tv_oauth_client()
+        dev = form_post("https://www.youtube.com/o/oauth2/device/code", {
+            "client_id": client_id,
+            "scope": YT_SCOPE,
+        })
+        if "device_code" not in dev:
+            emit({"ev": "auth_error", "text": dev.get("error_description") or dev.get("error") or "Device code failed"})
+            return
+
+        device_code = dev["device_code"]
+        user_code = dev["user_code"]
+        ver_url = dev.get("verification_url", "https://www.youtube.com/activate")
+        interval = max(3, int(dev.get("interval", 5)))
+        expires = time.time() + int(dev.get("expires_in", 600))
+
+        emit({"ev": "auth_code", "url": ver_url, "code": user_code})
+
+        while not auth_cancel_flag.is_set() and time.time() < expires:
+            time.sleep(interval)
+            if auth_cancel_flag.is_set():
+                return
+            tok = form_post("https://www.youtube.com/o/oauth2/token", {
+                "client_id": client_id,
+                "client_secret": client_secret,
+                "code": device_code,
+                "grant_type": "http://oauth.net/grant_type/device/1.0",
+            })
+            err = tok.get("error")
+            if err == "authorization_pending":
+                continue
+            if err == "slow_down":
+                interval += 2
+                continue
+            if err:
+                emit({"ev": "auth_error", "text": tok.get("error_description") or err})
+                return
+            if "access_token" in tok and "refresh_token" in tok:
+                saved = {
+                    "client_id": client_id,
+                    "client_secret": client_secret,
+                    "access_token": tok["access_token"],
+                    "refresh_token": tok["refresh_token"],
+                    "expires_at": time.time() + float(tok.get("expires_in", 3600)),
+                }
+                save_auth(saved)
+                emit({"ev": "auth_state", "signedIn": True})
+                return
+        if not auth_cancel_flag.is_set():
+            emit({"ev": "auth_error", "text": "Login code expired"})
+    except Exception as e:
+        emit({"ev": "auth_error", "text": str(e)})
 
 
 def find_ytdlp():
@@ -54,7 +224,7 @@ def ensure_ytdlp():
     emit({"ev": "status", "text": "Downloading yt-dlp..."})
     url = "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp"
     try:
-        req = urllib.request.Request(url, headers={"User-Agent": "mgu-youtube/0.1"})
+        req = urllib.request.Request(url, headers={"User-Agent": "mgu-youtube/0.2"})
         with urllib.request.urlopen(req, timeout=30) as resp, open(YTDLP_CACHE, "wb") as f:
             shutil.copyfileobj(resp, f)
         os.chmod(YTDLP_CACHE, 0o755)
@@ -64,72 +234,84 @@ def ensure_ytdlp():
         return None
 
 
-def innertube_post(endpoint, payload):
+def innertube_post(endpoint, payload, use_auth=False):
     url = f"https://www.youtube.com/youtubei/v1/{endpoint}?prettyPrint=false"
     body = json.dumps({
         "context": {
             "client": {
-                "clientName": "WEB",
-                "clientVersion": "2.20241126.01.00",
+                "clientName": "TVHTML5" if use_auth else "WEB",
+                "clientVersion": "7.20241126.10.00" if use_auth else "2.20241126.01.00",
                 "hl": "en",
                 "gl": "US",
             }
         },
         **payload,
     }).encode("utf-8")
-    req = urllib.request.Request(
-        url,
-        data=body,
-        headers={
-            "Content-Type": "application/json",
-            "User-Agent": "Mozilla/5.0 (X11; Linux aarch64) AppleWebKit/537.36",
-        },
-    )
+    headers = {
+        "Content-Type": "application/json",
+        "User-Agent": UA_TV if use_auth else UA_WEB,
+    }
+    if use_auth:
+        tok = get_valid_access_token()
+        if tok:
+            headers["Authorization"] = f"Bearer {tok}"
+    req = urllib.request.Request(url, data=body, headers=headers)
     with urllib.request.urlopen(req, timeout=15) as resp:
         return json.loads(resp.read().decode("utf-8"))
 
 
 def walk_video_renderers(node, out):
     if isinstance(node, dict):
-        if "videoRenderer" in node:
-            vr = node["videoRenderer"]
-            vid = vr.get("videoId")
-            if vid:
-                title_runs = vr.get("title", {}).get("runs", [])
-                title = "".join(r.get("text", "") for r in title_runs) or "Untitled"
-                chan_runs = vr.get("ownerText", {}).get("runs", [])
-                channel = "".join(r.get("text", "") for r in chan_runs) or ""
-                dur = vr.get("lengthText", {}).get("simpleText", "")
-                views = vr.get("shortViewCountText", {}).get("simpleText", "")
-                out.append({
-                    "id": vid,
-                    "title": title,
-                    "channel": channel,
-                    "duration": dur,
-                    "views": views,
-                })
-        else:
-            for v in node.values():
-                walk_video_renderers(v, out)
+        for key in ("videoRenderer", "gridVideoRenderer", "compactVideoRenderer"):
+            if key in node:
+                vr = node[key]
+                vid = vr.get("videoId")
+                if vid:
+                    title = vr.get("title", {}).get("simpleText") or "".join(
+                        r.get("text", "") for r in vr.get("title", {}).get("runs", [])
+                    ) or "Untitled"
+                    chan_runs = (
+                        vr.get("ownerText", {}).get("runs")
+                        or vr.get("shortBylineText", {}).get("runs")
+                        or vr.get("longBylineText", {}).get("runs")
+                        or []
+                    )
+                    channel = "".join(r.get("text", "") for r in chan_runs) or ""
+                    dur = vr.get("lengthText", {}).get("simpleText", "")
+                    views = vr.get("shortViewCountText", {}).get("simpleText", "")
+                    out.append({
+                        "id": vid,
+                        "title": title,
+                        "channel": channel,
+                        "duration": dur,
+                        "views": views,
+                    })
+                return
+        for v in node.values():
+            walk_video_renderers(v, out)
     elif isinstance(node, list):
         for item in node:
             walk_video_renderers(item, out)
 
 
+def extract_unique(data, limit=25):
+    items = []
+    walk_video_renderers(data, items)
+    seen = set()
+    unique = []
+    for it in items:
+        if it["id"] not in seen:
+            seen.add(it["id"])
+            unique.append(it)
+        if len(unique) >= limit:
+            break
+    return unique
+
+
 def do_search(query):
     try:
-        data = innertube_post("search", {"query": query})
-        items = []
-        walk_video_renderers(data, items)
-        seen = set()
-        unique = []
-        for it in items:
-            if it["id"] not in seen:
-                seen.add(it["id"])
-                unique.append(it)
-            if len(unique) >= 25:
-                break
-        emit({"ev": "results", "query": query, "items": unique})
+        data = innertube_post("search", {"query": query}, use_auth=bool(auth_data))
+        emit({"ev": "results", "query": query, "items": extract_unique(data)})
     except Exception as e:
         emit({"ev": "error", "text": f"Search failed: {e}"})
 
@@ -137,22 +319,25 @@ def do_search(query):
 def do_trending():
     try:
         data = innertube_post("browse", {"browseId": "FEtrending"})
-        items = []
-        walk_video_renderers(data, items)
-        seen = set()
-        unique = []
-        for it in items:
-            if it["id"] not in seen:
-                seen.add(it["id"])
-                unique.append(it)
-            if len(unique) >= 25:
-                break
+        unique = extract_unique(data)
         if not unique:
             do_search("4k driving music mix")
             return
         emit({"ev": "results", "query": "Trending", "items": unique})
     except Exception:
         do_search("top music videos")
+
+
+def do_subscriptions():
+    if not auth_data:
+        emit({"ev": "error", "text": "Sign in to view Subscriptions"})
+        return
+    try:
+        data = innertube_post("browse", {"browseId": "FEsubscriptions"}, use_auth=True)
+        unique = extract_unique(data, limit=30)
+        emit({"ev": "results", "query": "Subscriptions", "items": unique})
+    except Exception as e:
+        emit({"ev": "error", "text": f"Subscriptions failed: {e}"})
 
 
 def kill_procs():
@@ -216,10 +401,7 @@ def write_mgvf_header(f, w, h, seq, slot):
     hdr = struct.pack(
         "<16I",
         MGVF_MAGIC, 1, w, h, seq, slot, NSLOT,
-        1,  # BT.709
-        0,  # limited range
-        0,  # I420
-        0, 0, 0, 0, 0, 0
+        1, 0, 0, 0, 0, 0, 0, 0, 0
     )
     f.seek(0)
     f.write(hdr)
@@ -238,21 +420,18 @@ def pump_video(video_id, max_height, start_sec=0.0):
             emit({"ev": "error", "text": "ffmpeg not found on head unit"})
             return
 
-        # Fit within 1280x720 (or 854x480) with even dimensions for I420
         target_h = min(max_height, src_h if src_h > 0 else max_height)
         target_w = int(round(target_h * (src_w / max(src_h, 1)))) if src_w > 0 and src_h > 0 else int(round(target_h * 16 / 9))
         target_w = max(16, min(1280, target_w & ~1))
         target_h = max(16, min(720, target_h & ~1))
         frame_bytes = (target_w * target_h * 3) // 2
 
-        # Prepare /dev/shm/mgu-video-yt
         with open(SHM_PATH, "wb") as f:
             f.truncate(64 + NSLOT * frame_bytes)
             write_mgvf_header(f, target_w, target_h, 0, 0)
 
         ss_args = ["-ss", f"{start_sec:.2f}"] if start_sec > 0.5 else []
 
-        # Audio pipeline: ffmpeg -> paplay / aplay
         audio_player = shutil.which("paplay") or shutil.which("aplay")
         if audio_player:
             a_cmd = [
@@ -269,7 +448,6 @@ def pump_video(video_id, max_height, start_sec=0.0):
             play_proc_p = subprocess.Popen(p_cmd, stdin=play_proc_a.stdout, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             play_proc_a.stdout.close()
 
-        # Video pipeline: ffmpeg -> raw I420 frames
         v_cmd = [
             ffmpeg, "-loglevel", "error", "-reconnect", "1",
             "-reconnect_streamed", "1", "-reconnect_delay_max", "5",
@@ -346,7 +524,8 @@ def set_paused(flag):
 
 
 def main():
-    emit({"ev": "ready"})
+    load_auth()
+    emit({"ev": "ready", "signedIn": bool(auth_data)})
     for line in sys.stdin:
         line = line.strip()
         if not line:
@@ -360,6 +539,15 @@ def main():
             threading.Thread(target=do_search, args=(msg.get("query", ""),), daemon=True).start()
         elif cmd == "trending":
             threading.Thread(target=do_trending, daemon=True).start()
+        elif cmd == "subscriptions":
+            threading.Thread(target=do_subscriptions, daemon=True).start()
+        elif cmd == "auth_start":
+            threading.Thread(target=auth_flow, daemon=True).start()
+        elif cmd == "auth_cancel":
+            auth_cancel_flag.set()
+        elif cmd == "auth_logout":
+            auth_cancel_flag.set()
+            clear_auth()
         elif cmd == "play":
             start_playback(msg["id"], int(msg.get("height", 480)), float(msg.get("pos", 0.0)))
         elif cmd == "pause":
@@ -373,6 +561,7 @@ def main():
         elif cmd == "stop":
             stop_playback()
         elif cmd == "quit":
+            auth_cancel_flag.set()
             stop_playback()
             break
 

@@ -1,12 +1,13 @@
 {
   "schema": 1,
   "id": "mgu_youtube",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "tree": "package",
   "internet": true,
   "modules": [
     "src/yt_app.js",
     "src/yt_view.js",
+    "src/qrcodegen.js",
     "src/speller.js",
     "src/kit_record.js",
     "src/kit_canvas.js",

@@ -5,7 +5,7 @@
     "type": "OnlineApp",
     "name": "mgu_youtube",
     "vendor": "custom",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "defaultLanguage": "en_GB",
     "uiDescriptions": [
       {
