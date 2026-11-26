@@ -11,7 +11,7 @@
       "mguHmi": ["ID7"],
       "mguNeeds": ["renderer"],
       "requires": {
-        "mgu-python": "3.12"
+        "mgu-python": "1.0.3"
       },
       "uninstallable": true
     },
