@@ -19,6 +19,7 @@
   "files": [
     "rhmiData",
     "package.json",
+    "npm-shrinkwrap.json",
     "permissions.json",
     "javascript",
     "manifest.json"
