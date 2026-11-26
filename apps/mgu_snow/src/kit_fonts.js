@@ -20,7 +20,6 @@
 const fs = require('fs');
 const path = require('path');
 const zlib = require('zlib');
-const i18n = require('./i18n.js');
 
 const FACES = { regular: require('./font_regular.js'), semibold: require('./font_semibold.js') };
 const FAMILY = { label: 'regular', light: 'regular', bold: 'semibold', num: 'semibold', gear: 'semibold' };
@@ -74,17 +73,7 @@ function load(name) {
 /* The atlases of the display language's own font for the family when
  * wanted, else null. One no longer the language's is let go whole. */
 function ownSizes(wanted, fam) {
-    const name = i18n.font();
-    if (owned && owned.name !== name) {
-        const faces = owned.faces;
-        require('./kit_record.js').dropAtlases([].concat(...Object.keys(faces).map((k) => faces[k])));
-        owned = null;
-    }
-    if (!wanted || OWN.indexOf(name) < 0) {
-        return null;
-    }
-    owned = owned || { name, faces: load(name) };
-    return owned.faces.all || owned.faces[FAMILY[fam] || 'regular'];
+    return null;
 }
 
 /* Smallest baked size >= requested (downscaling looks better), else largest. */
