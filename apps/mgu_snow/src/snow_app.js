@@ -29,6 +29,7 @@ class MguSnowApp extends OnlineApp {
         super();
         this._stateObj = null;
         this._visible = false;
+        this._sawForeground = false;
         this._screen = { w: 1280, h: 480 };
         this._hits = [];
         this._focus = 0;
@@ -91,14 +92,29 @@ class MguSnowApp extends OnlineApp {
             this._stateObj.on('focus', (ev) => {
                 const f = !!(ev && (ev.focus === true || ev.focus === 1 || ev.focus === '1'));
                 if (f) {
+                    this._sawForeground = true;
+                    this._setVisible(true);
+                    this._render();
+                }
+            });
+            this._stateObj.on('visible', (ev) => {
+                const v = !!(ev && (ev.visible === true || ev.visible === 1 || ev.visible === '1'));
+                if (v) {
+                    this._sawForeground = true;
                     this._setVisible(true);
                     this._render();
                 }
             });
         }
         rhmi.on('applicationStackChanged', (stack) => {
-            const top = Array.isArray(stack) && stack.length ? stack[stack.length - 1] : null;
-            this._setVisible(top === 'ST_OnlineApps_Snow_Main');
+            const keys = stack && typeof stack === 'object' ? Object.keys(stack) : [];
+            if (!keys.length) return;
+            if (Object.prototype.hasOwnProperty.call(stack, 'ROOT_APP')) {
+                this._sawForeground = true;
+                this._setVisible(true);
+            } else if (this._sawForeground) {
+                this._setVisible(false);
+            }
         });
 
         const foregroundStart = this._startedForeground();
