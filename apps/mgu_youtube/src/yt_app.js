@@ -189,7 +189,7 @@ class MguYoutubeApp extends OnlineApp {
 
     _startBackend() {
         const script = path.join(__dirname, '..', 'backend', 'yt_backend.py');
-        const pyBin = ['/var/opt/mgu-python/current/bin/python3', '/usr/bin/python3', '/usr/local/bin/python3']
+        const pyBin = ['/var/opt/mgu-python/current/bin/python3', '/opt/mgu-python/bin/python3', '/usr/bin/python3', '/usr/local/bin/python3']
             .find((p) => fs.existsSync(p)) || 'python3';
         this._py = spawn(pyBin, [script], { stdio: ['pipe', 'pipe', 'pipe'] });
 
@@ -200,6 +200,11 @@ class MguYoutubeApp extends OnlineApp {
             this._onBackendEvent(msg);
         });
 
+        this._py.on('error', (err) => {
+            logger.warn(`yt_backend spawn error: ${err && err.message}`);
+            this._ui.status = `Python error: ${err && err.message}`;
+            this._render();
+        });
         this._py.stderr.on('data', (d) => logger.warn(`yt_backend: ${d.toString().trim()}`));
         this._py.on('exit', (code) => {
             logger.warn(`yt_backend exited (${code})`);
@@ -335,14 +340,18 @@ class MguYoutubeApp extends OnlineApp {
 
     _render() {
         if (!this._gpu || !this._gpu.connected || !this._visible) return;
-        const { w, h } = this._screen;
-        let out;
-        if (this._ui.screen === 'player') out = buildPlayerFrame(w, h, this._ui);
-        else if (this._ui.screen === 'auth') out = buildAuthFrame(w, h, this._ui);
-        else out = buildBrowseFrame(w, h, this._ui);
-        this._hits = out.hits;
-        if (out.visibleRows) this._visibleRows = out.visibleRows;
-        this._gpu.frame(out.recorder);
+        try {
+            const { w, h } = this._screen;
+            let out;
+            if (this._ui.screen === 'player') out = buildPlayerFrame(w, h, this._ui);
+            else if (this._ui.screen === 'auth') out = buildAuthFrame(w, h, this._ui);
+            else out = buildBrowseFrame(w, h, this._ui);
+            this._hits = out.hits;
+            if (out.visibleRows) this._visibleRows = out.visibleRows;
+            this._gpu.frame(out.recorder);
+        } catch (err) {
+            logger.warn(`yt_render error: ${err && (err.stack || err.message || err)}`);
+        }
     }
 
     _onTap(x, y) {
