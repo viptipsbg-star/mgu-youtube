@@ -1,6 +1,6 @@
 'use strict';
 const { Recorder } = require('./kit_record.js');
-const { videoOp } = require('../lib/mgu_render_client.js');
+const { videoOp } = require('./mgu_render_client.js');
 const qrcodegen = require('./qrcodegen.js');
 
 const BG = '#0F0F0F';
